@@ -1,6 +1,7 @@
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM, pipeline
 import os
-from config import FLAN_MODEL   # flan-t5-small folosit pentru a genera răspunsuri la diverse întrebări sau comenzi (prompt-uri).
+from config import model_name  # flan-t5-small folosit pentru a genera răspunsuri la diverse întrebări sau comenzi (prompt-uri).
+from config import FLAN_MODEL
 
 _tokenizer = None # "Lazy Loading" - nu încarci în memorie de fiecare dată când rulezi o funcție, ci le încarci o singură dată și să le refolosești.
 _model = None
@@ -17,15 +18,29 @@ def _ensure_model():
         # Tokenizare: Transformă textul uman în numere pe care modelul le înțelege.
         # Inferență: Trece numerele prin modelul matematic pentru a genera un răspuns.
         # Post-procesare: Transformă numerele generate înapoi în text lizibil.
-        _pipeline = pipeline("text2text-generation", model=_model, tokenizer=_tokenizer, device=-1)
+        #_pipeline = pipeline("text2text-generation", model=_model, tokenizer=_tokenizer, device=-1)
+        pipeline("text-generation", model=_model, tokenizer=_tokenizer, device=-1)
+
     return _pipeline
 
-def generate_answer(prompt: str, max_length=256):
-    pipe = _ensure_model()
-    outputs = pipe(prompt, max_length=max_length, do_sample=False)
-    if isinstance(outputs, list) and outputs:
-        return outputs[0].get('generated_text', '')
-    return ""
+
+
+
+#model_name = "google/long-t5-tglobal-base"
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+
+def generate_answer(prompt, max_length=1024):
+    inputs = tokenizer(prompt, return_tensors="pt")
+    outputs = model.generate(**inputs, max_length=max_length)
+    return tokenizer.decode(outputs[0], skip_special_tokens=True)  # asta e string
+
+
+#def generate_answer(prompt: str, max_length=256):
+ #   pipe = _ensure_model()
+  # if isinstance(outputs, list) and outputs:
+   #     return outputs[0].get('generated_text', '')
+    #return ""
 
 # max_length=256: Limitează cât de lung poate fi răspunsul generat, pentru a preveni consumul excesiv de resurse sau răspunsurile care se repetă la infinit.
 # do_sample=False: Aceasta activează "Greedy Search". Înseamnă că modelul va alege mereu cel mai probabil cuvânt următor. Rezultatul este determinist (vei primi același răspuns la același prompt), fiind ideal pentru sarcini de logică sau extragere de date.
